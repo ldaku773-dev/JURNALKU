@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JURNALKU - Jurnal Harian Kepala Sekolah</title>
+    <!-- Tailwind CSS untuk desain responsif & modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter untuk keterbacaan optimal -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Library jsPDF dan AutoTable untuk ekspor PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar agar lebih rapi */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                        <i data-lucide="book-open-check" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight text-slate-900 leading-none">JURNALKU</h1>
+                        <p class="text-xs text-slate-500 font-medium mt-0.5">Jurnal Harian Kepala Sekolah</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="save-status" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full transition-opacity duration-300">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Tersimpan Otomatis
+                    </span>
+                    <button onclick="openSettingsModal()" class="p-2 text-slate-600 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors flex items-center gap-1.5 text-sm font-medium" title="Profil & Sekolah">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                        <span class="hidden md:inline">Identitas</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Info Identitas & Ringkasan Statistik -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Kartu Identitas -->
+            <div class="lg:col-span-2 bg-gradient-to-br from-brand-700 to-brand-900 rounded-2xl p-5 sm:p-6 text-white shadow-md flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute right-0 top-0 opacity-10 pointer-events-none transform translate-x-6 -translate-y-6">
+                    <i data-lucide="graduation-cap" class="w-40 h-40"></i>
+                </div>
+                <div class="relative z-10">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-brand-100 text-xs uppercase tracking-wider font-semibold">Satuan Pendidikan</p>
+                            <h2 id="display-school-name" class="text-xl sm:text-2xl font-bold mt-1">SMP Negeri 1 Nusantara</h2>
+                            <p class="text-brand-100 text-sm mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <span class="flex items-center gap-1"><i data-lucide="user" class="w-3.5 h-3.5"></i> <span id="display-principal-name">Nama Kepala Sekolah</span></span>
+                                <span class="flex items-center gap-1"><i data-lucide="id-card" class="w-3.5 h-3.5"></i> NIP. <span id="display-principal-nip">-</span></span>
+                            </p>
+                        </div>
+                        <button onclick="openSettingsModal()" class="bg-white/10 hover:bg-white/20 text-white text-xs font-medium px-3 py-1.5 rounded-lg backdrop-blur-sm transition-colors shrink-0">
+                            Ubah Profil
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-100 relative z-10">
+                    <span>Tahun Ajaran: <strong id="display-academic-year" class="text-white">2026/2027</strong></span>
+                    <span id="current-date-badge" class="bg-white/15 px-2.5 py-1 rounded-full text-white font-medium"></span>
+                </div>
+            </div>
+
+            <!-- Kartu Statistik Ringkas -->
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-500">
+                        <span class="text-xs font-medium">Total Kegiatan</span>
+                        <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
+                    </div>
+                    <p id="stat-total" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <span class="text-[11px] text-slate-400 mt-1">Semua jurnal tersimpan</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-500">
+                        <span class="text-xs font-medium">Bulan Ini</span>
+                        <i data-lucide="calendar-days" class="w-4 h-4 text-emerald-600"></i>
+                    </div>
+                    <p id="stat-month" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-2">0</p>
+                    <span class="text-[11px] text-slate-400 mt-1">Entri bulan aktif</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-500">
+                        <span class="text-xs font-medium">Selesai</span>
+                        <i data-lucide="check-circle" class="w-4 h-4 text-blue-600"></i>
+                    </div>
+                    <p id="stat-done" class="text-2xl sm:text-3xl font-bold text-blue-600 mt-2">0</p>
+                    <span class="text-[11px] text-slate-400 mt-1">Tuntas terlaksana</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-500">
+                        <span class="text-xs font-medium">Tindak Lanjut</span>
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+                    </div>
+                    <p id="stat-pending" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-2">0</p>
+                    <span class="text-[11px] text-slate-400 mt-1">Proses / Tertunda</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toolbar Aksi & Filter -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openEntryModal()" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 text-sm active:scale-95">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Jurnal
+                    </button>
+                    <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 text-sm active:scale-95">
+                        <i data-lucide="file-down" class="w-4 h-4"></i> Unduh PDF
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="exportBackupJSON()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5 text-xs sm:text-sm" title="Simpan cadangan data ke file JSON">
+                        <i data-lucide="download" class="w-4 h-4"></i> Backup Data
+                    </button>
+                    <label class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer" title="Pulihkan data dari file JSON">
+                        <i data-lucide="upload" class="w-4 h-4"></i> Pulihkan
+                        <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Baris Pencarian & Filter -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="filter-search" oninput="renderTable()" placeholder="Cari kegiatan, hasil, catatan..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div>
+                    <input type="month" id="filter-month" onchange="renderTable()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-slate-700">
+                </div>
+                <div>
+                    <select id="filter-category" onchange="renderTable()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white text-slate-700">
+                        <option value="">Semua Bidang / Kategori</option>
+                        <option value="Manajerial">Manajerial</option>
+                        <option value="Supervisi Akademik">Supervisi Akademik</option>
+                        <option value="Kewirausahaan">Kewirausahaan</option>
+                        <option value="Kehumasan">Kehumasan & Kemitraan</option>
+                        <option value="Kesiswaan">Kesiswaan & Karakter</option>
+                        <option value="Pengembangan Diri">Pengembangan Diri</option>
+                    </select>
+                </div>
+                <div>
+                    <select id="filter-status" onchange="renderTable()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white text-slate-700">
+                        <option value="">Semua Status</option>
+                        <option value="Selesai">Selesai</option>
+                        <option value="Proses">Proses</option>
+                        <option value="Tertunda">Tertunda</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabel Jurnal Harian Lengkap -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[900px]">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-semibold">
+                            <th class="py-3.5 px-4 w-12 text-center">No</th>
+                            <th class="py-3.5 px-4 w-36">Hari / Tanggal & Waktu</th>
+                            <th class="py-3.5 px-4 w-40">Bidang / Kategori</th>
+                            <th class="py-3.5 px-4">Uraian Kegiatan</th>
+                            <th class="py-3.5 px-4 w-40">Sasaran / Pihak</th>
+                            <th class="py-3.5 px-4 w-56">Hasil / Output & Tindak Lanjut</th>
+                            <th class="py-3.5 px-4 w-28 text-center">Status</th>
+                            <th class="py-3.5 px-4 w-24 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="journal-table-body" class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <!-- Baris tabel akan dirender oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- State Kosong -->
+            <div id="empty-state" class="hidden py-12 px-4 text-center">
+                <div class="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+                    <i data-lucide="clipboard-list" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-base font-semibold text-slate-900">Belum ada catatan jurnal</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Mulai catat aktivitas harian kepemimpinan Anda atau ubah filter pencarian untuk melihat data lainnya.</p>
+                <button onclick="openEntryModal()" class="mt-4 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-xl inline-flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Tambah Jurnal Pertama
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
+            <p>&copy; 2026 <strong>JURNALKU</strong> — Aplikasi Jurnal Harian Kepala Sekolah. Berjalan 100% di browser (tanpa API Key).</p>
+            <p>Data tersimpan secara lokal di perangkat Anda.</p>
+        </div>
+    </footer>
+
+    <!-- Modal Tambah / Edit Jurnal -->
+    <div id="entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden my-auto transform transition-all">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="file-plus-2" class="w-5 h-5 text-brand-600"></i> Tambah Jurnal Harian
+                </h3>
+                <button onclick="closeEntryModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/50 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="journal-form" onsubmit="saveJournalEntry(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="entry-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                        <input type="date" id="entry-date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Waktu Mulai</label>
+                        <input type="time" id="entry-time-start" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Waktu Selesai</label>
+                        <input type="time" id="entry-time-end" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Bidang / Kategori <span class="text-rose-500">*</span></label>
+                        <select id="entry-category" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white">
+                            <option value="Manajerial">Manajerial</option>
+                            <option value="Supervisi Akademik">Supervisi Akademik</option>
+                            <option value="Kewirausahaan">Kewirausahaan</option>
+                            <option value="Kehumasan">Kehumasan & Kemitraan</option>
+                            <option value="Kesiswaan">Kesiswaan & Karakter</option>
+                            <option value="Pengembangan Diri">Pengembangan Diri</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status Pelaksanaan <span class="text-rose-500">*</span></label>
+                        <select id="entry-status" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white">
+                            <option value="Selesai">Selesai</option>
+                            <option value="Proses">Proses</option>
+                            <option value="Tertunda">Tertunda</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Uraian Kegiatan <span class="text-rose-500">*</span></label>
+                    <textarea id="entry-activity" required rows="3" placeholder="Jelaskan kegiatan yang dilaksanakan secara ringkas dan jelas..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sasaran / Pihak Terlibat</label>
+                        <input type="text" id="entry-target" placeholder="Contoh: Dewan Guru, Siswa Kelas IX, Komite" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tempat / Lokasi</label>
+                        <input type="text" id="entry-location" placeholder="Contoh: Ruang Guru, Aula, Daring" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hasil / Output</label>
+                    <textarea id="entry-output" rows="2" placeholder="Dokumen, keputusan, atau capaian dari kegiatan..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Rencana Tindak Lanjut / Catatan</label>
+                    <textarea id="entry-followup" rows="2" placeholder="Langkah lanjutan jika masih diperlukan..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeEntryModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition-colors flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i> Simpan Jurnal
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan Profil Sekolah -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="school" class="w-5 h-5 text-brand-600"></i> Identitas Sekolah
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/50 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="settings-form" onsubmit="saveSettings(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sekolah / Satuan Pendidikan</label>
+                    <input type="text" id="setting-school" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Kepala Sekolah</label>
+                    <input type="text" id="setting-name" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala Sekolah</label>
+                    <input type="text" id="setting-nip" placeholder="Contoh: 19750101 200003 1 001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Ajaran</label>
+                    <input type="text" id="setting-year" placeholder="Contoh: 2026/2027" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kota / Kabupaten (untuk tanda tangan PDF)</label>
+                    <input type="text" id="setting-city" placeholder="Contoh: Yogyakarta" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition-colors">Simpan Identitas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Hapus -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+            <div class="bg-rose-100 text-rose-600 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Hapus Catatan Jurnal?</h3>
+            <p class="text-sm text-slate-500 mt-1">Tindakan ini tidak dapat dibatalkan. Data akan dihapus permanen dari penyimpanan lokal.</p>
+            <div class="flex justify-center gap-2 mt-5">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+            <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">Berhasil disimpan</span>
+        </div>
+    </div>
+
+    <script>
+        // Kunci penyimpanan LocalStorage
+        const STORAGE_KEY_ENTRIES = 'jurnalku_entries_v1';
+        const STORAGE_KEY_PROFILE = 'jurnalku_profile_v1';
+
+        // Data default jika baru pertama kali dibuka
+        let profile = JSON.parse(localStorage.getItem(STORAGE_KEY_PROFILE)) || {
+            school: 'SMP Negeri 1 Nusantara',
+            name: 'Dr. Budi Santoso, M.Pd.',
+            nip: '19750812 200003 1 004',
+            year: '2026/2027',
+            city: 'Yogyakarta'
+        };
+
+        let entries = JSON.parse(localStorage.getItem(STORAGE_KEY_ENTRIES)) || [
+            {
+                id: 'sample-1',
+                date: new Date().toISOString().split('T')[0],
+                timeStart: '07:15',
+                timeEnd: '08:30',
+                category: 'Manajerial',
+                activity: 'Memimpin rapat koordinasi awal pekan bersama wakil kepala sekolah dan staf tata usaha terkait evaluasi kehadiran serta kesiapan pembelajaran.',
+                target: 'Wakasek & Staf TU',
+                location: 'Ruang Kepala Sekolah',
+                output: 'Notulen rapat dan pembagian tugas mingguan tersusun.',
+                followup: 'Pemantauan laporan piket setiap akhir pekan.',
+                status: 'Selesai'
+            },
+            {
+                id: 'sample-2',
+                date: new Date().toISOString().split('T')[0],
+                timeStart: '09:00',
+                timeEnd: '10:30',
+                category: 'Supervisi Akademik',
+                activity: 'Melaksanakan supervisi klinis / observasi kelas pembelajaran Matematika di kelas VIII A untuk meninjau implementasi pembelajaran berdiferensiasi.',
+                target: 'Guru Matematika (Ibu Siti)',
+                location: 'Ruang Kelas VIII A',
+                output: 'Instrumen lembar observasi terisi dengan catatan penguatan.',
+                followup: 'Jadwal diskusi umpan balik pasca-observasi besok pagi.',
+                status: 'Proses'
+            }
+        ];
+
+        let deleteTargetId = null;
+
+        // Inisialisasi aplikasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateDateBadge();
+            renderProfile();
+            renderTable();
+            updateStats();
+        });
+
+        // Menampilkan tanggal hari ini pada header kartu
+        function updateDateBadge() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('current-date-badge').textContent = now.toLocaleDateString('id-ID', options);
+        }
+
+        // Menampilkan profil sekolah & kepala sekolah
+        function renderProfile() {
+            document.getElementById('display-school-name').textContent = profile.school;
+            document.getElementById('display-principal-name').textContent = profile.name;
+            document.getElementById('display-principal-nip').textContent = profile.nip || '-';
+            document.getElementById('display-academic-year').textContent = profile.year || '-';
+        }
+
+        // Menyimpan progres ke LocalStorage
+        function persistData() {
+            localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(entries));
+            localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profile));
+            updateStats();
+            flashSaveStatus();
+        }
+
+        function flashSaveStatus() {
+            const statusEl = document.getElementById('save-status');
+            statusEl.classList.remove('opacity-50');
+            setTimeout(() => statusEl.classList.add('opacity-100'), 150);
+        }
+
+        // Format tanggal ke bahasa Indonesia
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            const date = new Date(y, m - 1, d);
+            return date.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        // Mendapatkan data yang sudah difilter
+        function getFilteredEntries() {
+            const search = document.getElementById('filter-search').value.toLowerCase();
+            const month = document.getElementById('filter-month').value;
+            const category = document.getElementById('filter-category').value;
+            const status = document.getElementById('filter-status').value;
+
+            return entries
+                .filter(item => {
+                    const matchSearch = !search ||
+                        item.activity.toLowerCase().includes(search) ||
+                        (item.output && item.output.toLowerCase().includes(search)) ||
+                        (item.followup && item.followup.toLowerCase().includes(search)) ||
+                        (item.target && item.target.toLowerCase().includes(search));
+                    const matchMonth = !month || item.date.startsWith(month);
+                    const matchCategory = !category || item.category === category;
+                    const matchStatus = !status || item.status === status;
+                    return matchSearch && matchMonth && matchCategory && matchStatus;
+                })
+                .sort((a, b) => new Date(b.date + ' ' + (b.timeStart || '00:00')) - new Date(a.date + ' ' + (a.timeStart || '00:00')));
+        }
+
+        // Merender tabel jurnal
+        function renderTable() {
+            const tbody = document.getElementById('journal-table-body');
+            const emptyState = document.getElementById('empty-state');
+            const filtered = getFilteredEntries();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map((item, idx) => {
+                const statusClass = item.status === 'Selesai'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : item.status === 'Proses'
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200';
+
+                const timeText = (item.timeStart || item.timeEnd)
+                    ? `${item.timeStart || '--:--'} - ${item.timeEnd || '--:--'}`
+                    : 'Tentatif';
+
+                return `
+                <tr class="hover:bg-slate-50/80 transition-colors align-top">
+                    <td class="py-3.5 px-4 text-center font-medium text-slate-500">${idx + 1}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900 whitespace-nowrap">${formatDateIndo(item.date)}</div>
+                        <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                            <i data-lucide="clock" class="w-3 h-3"></i> ${timeText}
+                        </div>
+                        ${item.location ? `<div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHtml(item.location)}</div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <span class="inline-block bg-slate-100 text-slate-700 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200">
+                            ${escapeHtml(item.category)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-800 leading-relaxed whitespace-pre-line">${escapeHtml(item.activity)}</td>
+                    <td class="py-3.5 px-4 text-slate-600 text-xs">${escapeHtml(item.target || '-')}</td>
+                    <td class="py-3.5 px-4 space-y-1.5 text-xs">
+                        <div>
+                            <span class="font-semibold text-slate-700">Hasil:</span>
+                            <span class="text-slate-600">${escapeHtml(item.output || '-')}</span>
+                        </div>
+                        ${item.followup ? `
+                        <div class="pt-1 border-t border-slate-100">
+                            <span class="font-semibold text-amber-700">Tindak Lanjut:</span>
+                            <span class="text-slate-600">${escapeHtml(item.followup)}</span>
+                        </div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-4 text-center">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${statusClass}">
+                            ${escapeHtml(item.status)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="editEntry('${item.id}')" class="p-1.5 text-slate-500 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors" title="Edit">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="confirmDelete('${item.id}')" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Hapus">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Memperbarui angka statistik
+        function updateStats() {
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            document.getElementById('stat-total').textContent = entries.length;
+            document.getElementById('stat-month').textContent = entries.filter(e => e.date.startsWith(currentMonth)).length;
+            document.getElementById('stat-done').textContent = entries.filter(e => e.status === 'Selesai').length;
+            document.getElementById('stat-pending').textContent = entries.filter(e => e.status !== 'Selesai').length;
+        }
+
+        // Fungsi Modal Tambah / Edit
+        function openEntryModal() {
+            document.getElementById('journal-form').reset();
+            document.getElementById('entry-id').value = '';
+            document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('modal-title').innerHTML = '<i data-lucide="file-plus-2" class="w-5 h-5 text-brand-600"></i> Tambah Jurnal Harian';
+            const modal = document.getElementById('entry-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeEntryModal() {
+            const modal = document.getElementById('entry-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function editEntry(id) {
+            const item = entries.find(e => e.id === id);
+            if (!item) return;
+
+            document.getElementById('entry-id').value = item.id;
+            document.getElementById('entry-date').value = item.date;
+            document.getElementById('entry-time-start').value = item.timeStart || '';
+            document.getElementById('entry-time-end').value = item.timeEnd || '';
+            document.getElementById('entry-category').value = item.category;
+            document.getElementById('entry-status').value = item.status;
+            document.getElementById('entry-activity').value = item.activity;
+            document.getElementById('entry-target').value = item.target || '';
+            document.getElementById('entry-location').value = item.location || '';
+            document.getElementById('entry-output').value = item.output || '';
+            document.getElementById('entry-followup').value = item.followup || '';
+
+            document.getElementById('modal-title').innerHTML = '<i data-lucide="pencil" class="w-5 h-5 text-brand-600"></i> Edit Jurnal Harian';
+            const modal = document.getElementById('entry-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function saveJournalEntry(e) {
+            e.preventDefault();
+            const id = document.getElementById('entry-id').value;
+            const entryData = {
+                id: id || 'jrn-' + Date.now(),
+                date: document.getElementById('entry-date').value,
+                timeStart: document.getElementById('entry-time-start').value,
+                timeEnd: document.getElementById('entry-time-end').value,
+                category: document.getElementById('entry-category').value,
+                status: document.getElementById('entry-status').value,
+                activity: document.getElementById('entry-activity').value.trim(),
+                target: document.getElementById('entry-target').value.trim(),
+                location: document.getElementById('entry-location').value.trim(),
+                output: document.getElementById('entry-output').value.trim(),
+                followup: document.getElementById('entry-followup').value.trim()
+            };
+
+            if (id) {
+                const index = entries.findIndex(e => e.id === id);
+                if (index !== -1) entries[index] = entryData;
+                showToast('Catatan jurnal berhasil diperbarui');
+            } else {
+                entries.unshift(entryData);
+                showToast('Catatan jurnal baru berhasil disimpan');
+            }
+
+            persistData();
+            renderTable();
+            closeEntryModal();
+        }
+
+        // Fungsi Hapus Data
+        function confirmDelete(id) {
+            deleteTargetId = id;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (!deleteTargetId) return;
+            entries = entries.filter(e => e.id !== deleteTargetId);
+            persistData();
+            renderTable();
+            closeDeleteModal();
+            showToast('Catatan jurnal berhasil dihapus');
+        });
+
+        // Fungsi Pengaturan Identitas
+        function openSettingsModal() {
+            document.getElementById('setting-school').value = profile.school;
+            document.getElementById('setting-name').value = profile.name;
+            document.getElementById('setting-nip').value = profile.nip || '';
+            document.getElementById('setting-year').value = profile.year || '';
+            document.getElementById('setting-city').value = profile.city || '';
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            profile = {
+                school: document.getElementById('setting-school').value.trim(),
+                name: document.getElementById('setting-name').value.trim(),
+                nip: document.getElementById('setting-nip').value.trim(),
+                year: document.getElementById('setting-year').value.trim(),
+                city: document.getElementById('setting-city').value.trim()
+            };
+            persistData();
+            renderProfile();
+            closeSettingsModal();
+            showToast('Identitas sekolah berhasil disimpan');
+        }
+
+        // Fitur Ekspor PDF menggunakan jsPDF & AutoTable
+        function exportToPDF() {
+            const filtered = getFilteredEntries();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data jurnal untuk diunduh', true);
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Kop Dokumen
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(14);
+            doc.text('JURNAL HARIAN KEPALA SEKOLAH', 148.5, 16, { align: 'center' });
+
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'normal');
+            doc.text(profile.school.toUpperCase(), 148.5, 22, { align: 'center' });
+
+            doc.setLineWidth(0.5);
+            doc.line(14, 26, 283, 26);
+
+            // Informasi Kepala Sekolah
+            doc.setFontSize(9.5);
+            doc.text(`Nama Kepala Sekolah : ${profile.name}`, 14, 33);
+            doc.text(`NIP                           : ${profile.nip || '-'}`, 14, 38);
+            doc.text(`Tahun Ajaran            : ${profile.year || '-'}`, 210, 33);
+
+            const filterMonth = document.getElementById('filter-month').value;
+            doc.text(`Periode Laporan        : ${filterMonth || 'Semua Periode'}`, 210, 38);
+
+            // Data Tabel
+            const tableBody = filtered.map((item, idx) => [
+                idx + 1,
+                `${formatDateIndo(item.date)}\n${item.timeStart || '--:--'} - ${item.timeEnd || '--:--'}`,
+                item.category,
+                item.activity,
+                item.target || '-',
+                `Hasil: ${item.output || '-'}${item.followup ? '\nTL: ' + item.followup : ''}`,
+                item.status
+            ]);
+
+            doc.autoTable({
+                startY: 43,
+                head: [['No', 'Hari/Tanggal & Waktu', 'Bidang', 'Uraian Kegiatan', 'Sasaran', 'Hasil & Tindak Lanjut', 'Status']],
+                body: tableBody,
+                theme: 'grid',
+                styles: { fontSize: 8.5, cellPadding: 3, valign: 'top', overflow: 'linebreak' },
+                headStyles: { fillColor: [29, 78, 216], textColor: 255, fontStyle: 'bold', halign: 'center' },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 10 },
+                    1: { cellWidth: 34 },
+                    2: { cellWidth: 28 },
+                    3: { cellWidth: 75 },
+                    4: { cellWidth: 32 },
+                    5: { cellWidth: 68 },
+                    6: { halign: 'center', cellWidth: 22 }
+                },
+                margin: { left: 14, right: 14 }
+            });
+
+            // Blok Tanda Tangan
+            let finalY = doc.lastAutoTable.finalY + 12;
+            if (finalY > 175) {
+                doc.addPage();
+                finalY = 20;
+            }
+
+            const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            const signX = 215;
+
+            doc.setFontSize(9.5);
+            doc.text(`${profile.city || 'Kota'}, ${todayStr}`, signX, finalY);
+            doc.text('Kepala Sekolah,', signX, finalY + 5);
+            doc.setFont('helvetica', 'bold');
+            doc.text(profile.name, signX, finalY + 24);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`NIP. ${profile.nip || '-'}`, signX, finalY + 29);
+
+            // Unduh file
+            const fileName = `JURNALKU_${profile.school.replace(/[^a-zA-Z0-9]/g, '_')}_${filterMonth || 'Semua'}.pdf`;
+            doc.save(fileName);
+            showToast('PDF berhasil diunduh');
+        }
+
+        // Fitur Backup & Pulihkan Data (JSON)
+        function exportBackupJSON() {
+            const payload = {
+                app: 'JURNALKU',
+                version: '1.0',
+                exportedAt: new Date().toISOString(),
+                profile,
+                entries
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Backup_JURNALKU_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File backup berhasil diunduh');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.entries)) {
+                        entries = data.entries;
+                        if (data.profile) profile = data.profile;
+                        persistData();
+                        renderProfile();
+                        renderTable();
+                        showToast('Data berhasil dipulihkan!');
+                    } else {
+                        showToast('Format file backup tidak valid', true);
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file backup', true);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // Notifikasi Toast
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            msgEl.textContent = message;
+            iconEl.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
+            iconEl.className = isError ? 'w-4 h-4 text-rose-400' : 'w-4 h-4 text-emerald-400';
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Mencegah XSS pada rendering teks
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
